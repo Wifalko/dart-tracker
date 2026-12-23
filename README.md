@@ -7,7 +7,7 @@ An X01 darts scorer for iPad with matches, tournaments, leagues and statistics. 
 - **Match:** 301/501/701 or a custom start score, double/single/master out, optional double in. 1 to 8 players.
 - **Format:** best of N or first to N legs.
 - **Scoring:** enter the three-dart total, with checkout suggestions and unlimited undo. Enter 0 for a bust.
-- **Tournaments:** knockout, double elimination, groups + knockout, and leagues with playoffs. Separate format for each round, random draw, custom templates.
+- **Tournaments:** knockout, double elimination, groups + knockout, groups of four with a second chance, and leagues with playoffs. Separate format and start score for each round, random draw, custom templates.
 - **Statistics:** three-dart and first-nine averages, checkout percentage, highest checkout, best leg, 60+/100+/140+/180 counts, head-to-head records and an average-over-time chart.
 
 ## Install on iPad

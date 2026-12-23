@@ -106,7 +106,7 @@ function picker(o, max) {
 const NAV = [['#/', 'Graj', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Zm0 4v1'], ['#/turnieje', 'Turnieje', 'M4 5h5v5H4M4 14h5v5H4M9 7.5h4v9H9M13 12h7'], ['#/gracze', 'Gracze', 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-6 9c0-4 3-6 6-6s6 2 6 6M16 4.5a3.5 3.5 0 0 1 0 6.500M18 14.500c2 .8 3 2.700 3 5.500'], ['#/historia', 'Historia', 'M4 19V9M10 19V5M16 19v-7M21 19H3']];
 const shell = (title, body, { back, right = '' } = {}) => {
   const root = `#/${location.hash.split('/')[1] ?? ''}`, on = { '#/t': '#/turnieje', '#/nowy-turniej': '#/turnieje', '#/gracz': '#/gracze', '#/wynik': '#/historia' }[root] ?? root;
-  return `<nav>${NAV.map(([h, l, d]) => `<a href="${h}" ${on === h ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${l}</a>`).join('')}</nav>
+  return `<nav>${NAV.map(([h, l, d]) => `<button data-act="go" data-v="${h}" ${on === h ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${l}</button>`).join('')}</nav>
   <main><header>${back ? `<a class="btn ghost small" href="${back}">← Wróć</a>` : ''}<h1>${title}</h1><div class="right">${right}</div></header>${body}</main>`;
 };
 const matchTitle = m => m.players.map(name).join(' – ');
@@ -253,8 +253,9 @@ function hover(e) {
 }
 
 /* ---------- turnieje ---------- */
-const BASE = { start: 501, out: 'double', in: 'single', mode: 'bo', n: 3, bo: {}, count: 8, groups: 2, adv: 2, third: false, rem: 1, playoff: 0 };
+const BASE = { start: 501, out: 'double', in: 'single', mode: 'bo', n: 3, bo: {}, st: {}, count: 8, groups: 2, adv: 2, third: false, rem: 1, playoff: 0 };
 const BUILTIN = [
+  { ...BASE, id: 'b5', name: 'Edycja wigilijna', type: 'gsl', start: 301, bo: { g1: 1, gw: 1, f0: 5 }, st: { g1: 501, gw: 501 } },
   { ...BASE, id: 'b1', name: 'Puchar', type: 'cup', n: 1, bo: { f1: 3, f0: 5 } },
   { ...BASE, id: 'b2', name: 'Puchar z drabinką przegranych', type: 'double', bo: { gf: 5 } },
   { ...BASE, id: 'b3', name: 'Grupy + puchar', type: 'groups', bo: { f1: 5, f0: 7 } },
@@ -269,6 +270,7 @@ function tournamentsView() {
   return shell('Turnieje', `<h2>Zacznij z szablonu</h2><div class="tpls">${BUILTIN.map(tpl).join('')}${own.map(tpl).join('')}</div>
     <h2>Twoje turnieje i ligi</h2>${tournaments().map(tCard).join('') || '<p class="empty">Wybierz szablon powyżej, żeby zacząć pierwszy turniej.</p>'}`);
 }
+const startSelect = (f, r) => `<select data-o="T" data-k="st.${r.key}" aria-label="Gra: ${r.label}">${[...new Set([301, 501, 701, f.start])].map(v => `<option ${v === (f.st?.[r.key] ?? f.start) ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
 function newTournament() {
   const f = forms.T;
   if (!f) { location.replace('#/turnieje'); return ''; }
@@ -276,31 +278,32 @@ function newTournament() {
   const own = data.templates.has(f.id);
   return shell(esc(f.name), `<div class="cols"><section>
     <h2>Kto gra? <small>${f.players.length ? plural(f.players.length, 'gracz', 'gracze', 'graczy') : 'wybierz graczy'}</small></h2>${picker('T', 64)}
-    <h2>Format</h2><div class="panel">${row('Typ', seg('T', 'type', Object.entries(T.TYPES).map(([k, v]) => [k, k === 'double' ? 'Podwójna' : k === 'groups' ? 'Grupy' : v]), 'Typ turnieju'), f.type === 'double' ? 'odpadasz po dwóch porażkach' : '')}
+    <h2>Format</h2><div class="panel">${row('Typ', seg('T', 'type', Object.entries(T.TYPES).map(([k, v]) => [k, k === 'double' ? 'Podwójna' : k === 'groups' ? 'Grupy' : k === 'gsl' ? 'Grupy po 4' : v]), 'Typ turnieju'), { double: 'odpadasz po dwóch porażkach', gsl: 'po porażce w grupie masz drugą szansę' }[f.type])}
       ${f.players.length ? '' : row('Liczba graczy', stepper('T', 'count', f.count, T.MIN_PLAYERS[f.type], 64, 1, 'Liczba graczy'), 'podgląd rund w szablonie')}
       ${f.type === 'groups' ? row('Liczba grup', stepper('T', 'groups', f.groups, 2, 16, 1, 'Liczba grup'), `podpowiedź: ${T.suggestGroups(n)}`) + row('Awans z grupy', stepper('T', 'adv', f.adv, 1, 8, 1, 'Awans z grupy')) : ''}
       ${f.type === 'league' ? row('Każdy z każdym', stepper('T', 'rem', f.rem, 1, 10, 1, 'Ile razy każdy z każdym'), 'ile razy') + row('Play-off', seg('T', 'playoff', [[0, 'Bez'], [2, 'Top 2'], [4, 'Top 4'], [8, 'Top 8']], 'Play-off')) : ''}
-      ${f.type === 'cup' || f.type === 'groups' || f.playoff > 2 && f.type === 'league' ? row('Mecz o 3. miejsce', seg('T', 'third', [[false, 'Nie'], [true, 'Tak']], 'Mecz o 3. miejsce')) : ''}</div>
+      ${['cup', 'groups', 'gsl'].includes(f.type) || f.playoff > 2 && f.type === 'league' ? row('Mecz o 3. miejsce', seg('T', 'third', [[false, 'Nie'], [true, 'Tak']], 'Mecz o 3. miejsce')) : ''}</div>
     <h2>Zasady</h2><div class="panel">${cfgRows('T')}</div></section>
-    <section><h2>${f.mode === 'bo' ? 'Best of' : 'Pierwszy do'} w rundach</h2>${err ? `<p class="warn">${err}</p>` : `<div class="panel">${list.map(r => row(r.label, stepper('T', `bo.${r.key}`, f.bo[r.key] ?? f.n, 1, 99, step, r.label))).join('')}</div>`}
+    <section><h2>${f.mode === 'bo' ? 'Best of' : 'Pierwszy do'} i gra w rundach</h2>${err ? `<p class="warn">${err}</p>` : `<div class="panel">${list.map(r => row(r.label, `<div class="inline">${startSelect(f, r)}${stepper('T', `bo.${r.key}`, f.bo[r.key] ?? f.n, 1, 99, step, r.label)}</div>`)).join('')}</div>`}
     <label class="field">Nazwa turnieju<input data-o="T" data-k="title" maxlength="40" value="${esc(f.title)}"></label>
     <button class="btn primary big" data-act="startT" ${err || !f.players.length ? 'disabled' : ''}>Losuj i zacznij</button>
     <p class="meta">Pary losuje aplikacja. Po losowaniu nie da się ich przestawić.</p>
     <div class="actions"><button class="btn" data-act="saveTpl">Zapisz szablon</button>${own ? '<button class="btn danger" data-act="delTpl">Usuń szablon</button>' : ''}</div></section></div>`, { back: '#/turnieje' });
 }
+const roundName = (t, key) => `${t.tpl.mode === 'bo' ? 'BO' : 'do '}${T.roundN(t, key)} · ${T.roundStart(t, key)}`;
 const slotText = (t, s, id) => id ? name(id) : s.g !== undefined ? `${s.pl + 1}. miejsce, ${t.tpl.type === 'league' ? 'liga' : `grupa ${String.fromCharCode(65 + s.g)}`}` : s.l ? 'przegrany meczu' : 'zwycięzca meczu';
 function game(t, m, view) {
   const v = view.get(m.id), rec = m.rec && data.matches.get(m.rec), live = rec?.status === 'live', ready = !v.done && v.a && v.b;
   const legs = m.res ? m.res.legs : live ? replay(rec).wins : null;
-  const side = (s, id, i) => `<div class="${v.done && v.w === id && id !== T.BYE ? 'win' : ''} ${id ? '' : 'tbd'}"><span>${slotText(t, s, id)}</span><b>${v.wo ? v.w === id ? 'w.o.' : '' : legs ? legs[i] : ''}</b></div>`;
-  const inner = side(m.a, v.a, 0) + side(m.b, v.b, 1), label = `${t.tpl.mode === 'bo' ? 'BO' : 'do '}${T.roundN(t, m.key)}`;
+  const side = (s, id, i) => `<div class="${v.done && v.w === id && id !== T.BYE ? 'win' : ''} ${id ? '' : 'tbd'}"><span>${slotText(t, s, id)}</span>${m.res?.darts[i] ? `<i>${num(m.res.pts[i] / m.res.darts[i] * 3)}</i>` : ''}<b>${v.wo ? v.w === id ? 'w.o.' : '' : legs ? legs[i] : ''}</b></div>`;
+  const inner = side(m.a, v.a, 0) + side(m.b, v.b, 1), label = roundName(t, m.key);
   if (rec && !live) return `<a class="game" href="#/wynik/${esc(m.rec)}">${inner}</a>`;
   if (ready) return `<button class="game ready" data-act="playT" data-v="${m.id}">${inner}<small>${live ? 'Wznów' : 'Graj'} · ${label}</small></button>`;
   return `<div class="game ${v.done ? 'done' : ''}">${inner}</div>`;
 }
 function bracket(t, ms, view) {
   const cols = [...new Set(ms.map(m => m.key))].map(k => ms.filter(m => m.key === k));
-  return `<div class="scroll"><div class="bracket">${cols.map((c, i) => `<div class="col ${cols[i + 1] ? cols[i + 1].length < c.length ? 'half' : 'same' : ''}"><h3>${c[0].label}<small>${t.tpl.mode === 'bo' ? 'BO' : 'do '}${T.roundN(t, c[0].key)}</small></h3><div class="cells">${c.map(m => `<div class="cell">${game(t, m, view)}</div>`).join('')}</div></div>`).join('')}</div></div>`;
+  return `<div class="scroll"><div class="bracket">${cols.map((c, i) => `<div class="col ${cols[i + 1] ? cols[i + 1].length < c.length ? 'half' : 'same' : ''}"><h3>${c[0].label}<small>${roundName(t, c[0].key)}</small></h3><div class="cells">${c.map(m => `<div class="cell">${game(t, m, view)}</div>`).join('')}</div></div>`).join('')}</div></div>`;
 }
 function tournament(id) {
   const t = data.tournaments.get(id);
@@ -314,10 +317,11 @@ function tournament(id) {
   const per = t.players.map(p => ({ p, r: S.merge(recs.filter(m => m.players.includes(p)).map(m => rawOf(m, m.players.indexOf(p)))) })).sort((a, b) => (S.avg(b.r) ?? -1) - (S.avg(a.r) ?? -1));
   return shell(esc(t.name), `
     ${pod ? `<div class="podium"><small>Zwycięzca</small><strong>${name(pod[0])}</strong>${pod.slice(1).map((p, i) => `<span>${i + 2}. ${name(p)}</span>`).join('')}<button class="btn small" data-act="backup">Zapisz kopię danych</button></div>`
-      : next.length ? `<h2>Następne mecze</h2><div class="next">${next.slice(0, 4).map(m => `<div><h3>${m.label}${m.stage !== 'ko' && t.tpl.type === 'groups' ? ` ${String.fromCharCode(65 + m.g)}` : ''}</h3>${game(t, m, view)}</div>`).join('')}</div>` : ''}
+      : next.length ? `<h2>Następne mecze</h2><div class="next">${next.slice(0, 4).map(m => `<div><h3>${m.label}${m.g !== undefined && t.tpl.type !== 'league' ? ` ${String.fromCharCode(65 + m.g)}` : ''}</h3>${game(t, m, view)}</div>`).join('')}</div>` : ''}
     ${groups.map(g => { const tb = T.table(t, g, view); return `<h2>${t.tpl.type === 'league' ? 'Tabela' : `Grupa ${String.fromCharCode(65 + g)}`}</h2><div class="scroll"><table class="tab"><thead><tr><th></th><th>Gracz</th><th>M</th><th>W</th><th>P</th><th>Legi</th><th>+/−</th><th>Średnia</th><th>Pkt</th></tr></thead><tbody>${tb.rows.map((r, i) => `<tr class="${i < adv ? 'adv' : ''}"><td>${i + 1}</td><th>${name(r.p)}${r.gone ? ' <small>rezygnacja</small>' : ''}</th><td>${r.played}</td><td>${r.w}</td><td>${r.lost}</td><td>${r.lf}:${r.la}</td><td>${r.lf - r.la}</td><td>${r.darts ? num(r.avg) : '–'}</td><td><b>${r.w * 2}</b></td></tr>`).join('')}</tbody></table></div>
       <details ${pod ? '' : groups.length > 1 ? '' : 'open'}><summary>Mecze<small>${t.matches.filter(m => m.g === g && m.stage !== 'ko' && view.get(m.id).done).length} z ${t.matches.filter(m => m.g === g && m.stage !== 'ko').length}</small></summary><div class="games">${t.matches.filter(m => m.g === g && m.stage !== 'ko').map(m => game(t, m, view)).join('')}</div></details>`; }).join('')}
-    ${main.length ? `<h2>${lower.length ? 'Drabinka wygranych' : groups.length ? 'Faza pucharowa' : 'Drabinka'}</h2>${bracket(t, main, view)}` : ''}
+    ${[...new Set(ko.filter(m => m.g !== undefined).map(m => m.g))].map(g => { const ms = ko.filter(m => m.g === g); return `<h2>Grupa ${String.fromCharCode(65 + g)}</h2>${bracket(t, ms.filter(m => m.key === 'g1' || m.key === 'gw'), view)}${bracket(t, ms.filter(m => m.key === 'gl' || m.key === 'gd'), view)}`; }).join('')}
+    ${main.length ? `<h2>${lower.length ? 'Drabinka wygranych' : groups.length || t.tpl.type === 'gsl' ? 'Faza pucharowa' : 'Drabinka'}</h2>${bracket(t, main, view)}` : ''}
     ${lower.length ? `<h2>Drabinka przegranych</h2>${bracket(t, lower, view)}` : ''}${extra.length ? bracket(t, extra, view) : ''}
     ${recs.length ? `<h2>Rekordy turnieju</h2>${records(recs)}<h2>Statystyki graczy</h2>${statTable(per.map(x => name(x.p)), per.map(x => x.r))}` : ''}
     <div class="actions">${pod ? '' : '<button class="btn" data-act="withdraw">Gracz rezygnuje</button>'}${restorable(t, view).length ? '<button class="btn" data-act="unwithdraw">Cofnij rezygnację</button>' : ''}<button class="btn danger" data-act="delT">Usuń turniej</button></div>`, { back: '#/turnieje' });
@@ -412,6 +416,8 @@ async function withdraw(t, p) {
 }
 
 const actions = {
+  // Przyciski zamiast linków, bo Safari potrafi inaczej kolorować odwiedzone linki.
+  go: d => go(d.v),
   set: d => { set(d.o, d.k, JSON.parse(d.v)); render(); },
   step: d => { set(d.o, d.k, +d.v); render(); },
   pick: d => {
@@ -461,8 +467,8 @@ const actions = {
     if (tm.rec) return go(`#/mecz/${tm.rec}`);
     const v = T.resolve(t).get(tm.id), players = [v.a, v.b], starter = await whoStarts(players);
     if (starter === null) return;
-    const { start, out, in: entry, mode } = t.tpl;
-    const m = newMatch(players, { start, out, in: entry, mode, n: T.roundN(t, tm.key) }, starter, { kind: t.tpl.type === 'league' ? 'league' : 'cup', tid: t.id, mid: tm.id });
+    const { out, in: entry, mode } = t.tpl;
+    const m = newMatch(players, { start: T.roundStart(t, tm.key), out, in: entry, mode, n: T.roundN(t, tm.key) }, starter, { kind: t.tpl.type === 'league' ? 'league' : 'cup', tid: t.id, mid: tm.id });
     tm.rec = m.id;
     await save('matches', m, 'tournaments', t);
     go(`#/mecz/${m.id}`);
@@ -525,7 +531,7 @@ document.addEventListener('change', e => {
   if (!o) return;
   let v = e.target.value;
   if (k === 'start' && e.target.type === 'number') { v = Math.round(+v); if (!(v >= 2 && v <= 1001)) { toast('Podaj liczbę od 2 do 1001'); return render(); } }
-  set(o, k, v); render();
+  set(o, k, k.startsWith('st.') ? +v : v); render();
 });
 addEventListener('hashchange', () => { if ($('#dlg').open) $('#dlg').close(''); input = ''; render(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(route()[0] === 'mecz'); });

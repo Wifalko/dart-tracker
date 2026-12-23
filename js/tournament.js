@@ -1,7 +1,7 @@
 // Turniej to lista meczów, w których każde miejsce to gracz albo odnośnik: {w|l: mecz} lub {g: grupa, pl: miejsce}.
 export const BYE = 'BYE';
-export const TYPES = { cup: 'Puchar', double: 'Drabinka przegranych', groups: 'Grupy + puchar', league: 'Liga' };
-export const MIN_PLAYERS = { cup: 2, double: 3, groups: 4, league: 2 };
+export const TYPES = { cup: 'Puchar', double: 'Drabinka przegranych', groups: 'Grupy + puchar', gsl: 'Grupy po 4 + puchar', league: 'Liga' };
+export const MIN_PLAYERS = { cup: 2, double: 3, groups: 4, gsl: 4, league: 2 };
 
 export function shuffle(list) {
   const a = [...list];
@@ -100,6 +100,19 @@ export function build(tpl, order) {
     push({ stage: 'ko', key: 'gf', label: 'Wielki finał', a: { w: wb.at(-1)[0].id }, b: { w: cur[0].id } });
   }
 
+  // Grupa po 4: zwycięzcy grają o 1. miejsce, przegrani o szansę na 2.; brakujących graczy zastępuje wolny los.
+  if (tpl.type === 'gsl') {
+    const gs = Array.from({ length: Math.ceil(n / 4) }, (_, g) => ({ g, p: order.filter((_, i) => i % Math.ceil(n / 4) === g) }));
+    const add = (x, key, label, a, b) => push({ stage: 'ko', key, label, g: x.g, a, b });
+    const seat = (x, i) => ({ p: x.p[i] ?? BYE });
+    for (const x of gs) x.m1 = add(x, 'g1', 'Grupy: otwarcie', seat(x, 0), seat(x, 3)).id;
+    for (const x of gs) x.m2 = add(x, 'g1', 'Grupy: otwarcie', seat(x, 1), seat(x, 2)).id;
+    for (const x of gs) x.win = add(x, 'gw', 'Grupy: o 1. miejsce', { w: x.m1 }, { w: x.m2 }).id;
+    for (const x of gs) x.lose = add(x, 'gl', 'Grupy: przegrani', { l: x.m1 }, { l: x.m2 }).id;
+    for (const x of gs) x.dec = add(x, 'gd', 'Grupy: o 2. miejsce', { l: x.win }, { w: x.lose }).id;
+    third(knockout([...gs.map(x => ({ w: x.win, g: x.g, pl: 0 })), ...gs.map(x => ({ w: x.dec, g: x.g, pl: 1 }))]));
+  }
+
   const groupCount = tpl.type === 'groups' ? tpl.groups : tpl.type === 'league' ? 1 : 0;
   if (groupCount) {
     const groups = Array.from({ length: groupCount }, (_, g) => order.filter((_, i) => i % groupCount === g));
@@ -124,6 +137,7 @@ export function rounds(tpl, n) {
   return [...seen].map(([key, label]) => ({ key, label }));
 }
 export const roundN = (t, key) => key === 'dec' ? 1 : t.tpl.bo[key] ?? t.tpl.n;
+export const roundStart = (t, key) => t.tpl.st?.[key] ?? t.tpl.start;
 
 /** Rozwiązuje odnośniki. Wynik: Map id -> {a, b, w, l, done, wo}; a/b/w/l to id gracza, BYE albo null (jeszcze nieznany). */
 export function resolve(t) {

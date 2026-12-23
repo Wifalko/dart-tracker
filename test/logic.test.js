@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { replay, classify, suggest, minFinish } from '../js/engine.js';
 import { raw, avg, doubles, merge } from '../js/stats.js';
-import { build, resolve, table, addDeciders, locked, podium, rounds, problem, shuffle, BYE } from '../js/tournament.js';
+import { build, resolve, table, addDeciders, locked, podium, rounds, problem, shuffle, roundStart, BYE } from '../js/tournament.js';
 
 const cfg = { start: 501, out: 'double', in: 'single', mode: 'bo', n: 3 };
 const dartValue = d => d === 'BULL' ? 50 : +d.replace(/\D/, '') * ({ T: 3, D: 2 }[d[0]] ?? 1);
@@ -67,9 +67,9 @@ const better = (a, b) => +a.slice(1) < +b.slice(1) ? a : b;
 test('każdy typ turnieju kończy się i wygrywa najlepszy', () => {
   for (let n = 2; n <= 33; n++) for (const tpl of [
     { type: 'cup', third: true }, { type: 'double' }, { type: 'groups', groups: 2, adv: 2 }, { type: 'groups', groups: 3, adv: 2, third: true },
-    { type: 'groups', groups: 4, adv: 1 }, { type: 'league', rem: 1, playoff: 0 }, { type: 'league', rem: 2, playoff: 4 }]) {
+    { type: 'groups', groups: 4, adv: 1 }, { type: 'gsl' }, { type: 'league', rem: 1, playoff: 0 }, { type: 'league', rem: 2, playoff: 4 }]) {
     // Duże ligi mają setki meczów rozgrywanych po jednym, więc powyżej 12 graczy sprawdzamy tylko puchary.
-    if (problem(tpl, n) || (n > 12 && !['cup', 'double'].includes(tpl.type))) continue;
+    if (problem(tpl, n) || (n > 12 && !['cup', 'double', 'gsl'].includes(tpl.type))) continue;
     for (const pick of [better, (a, b) => shuffle([a, b])[0]]) {
       const t = T(tpl, n), view = play(t, pick), p = podium(t, view);
       assert.ok(p, `${tpl.type} ${n}`); assert.equal(new Set(p).size, p.length);
@@ -110,6 +110,14 @@ test('rezygnacja daje walkower i nie blokuje turnieju', () => {
     const p = podium(t, play(t, better));
     assert.equal(p[0], 'p2', tpl.type);
   }
+});
+test('grupy po 4: układ jak w edycji wigilijnej', () => {
+  const t = T({ type: 'gsl', start: 301, st: { g1: 501 } }, 8), by = k => t.matches.filter(m => m.key === k);
+  assert.equal(t.matches.length, 13);
+  assert.deepEqual(by('gw')[0], { id: 'm5', stage: 'ko', key: 'gw', label: 'Grupy: o 1. miejsce', g: 0, a: { w: 'm1' }, b: { w: 'm3' } });
+  assert.deepEqual([by('gl')[0].a, by('gl')[0].b, by('gd')[0].a, by('gd')[0].b], [{ l: 'm1' }, { l: 'm3' }, { l: 'm5' }, { w: 'm7' }]);
+  assert.deepEqual(by('f1').map(m => [m.a, m.b].map(s => `${s.pl + 1}${'AB'[s.g]}`).join()), ['1A,2B', '1B,2A']);
+  assert.equal(roundStart(t, 'g1'), 501); assert.equal(roundStart(t, 'f0'), 301);
 });
 test('BO rund', () => {
   assert.deepEqual(rounds({ type: 'cup' }, 10).map(r => r.label), ['1/8 finału', 'Ćwierćfinał', 'Półfinał', 'Finał']);
