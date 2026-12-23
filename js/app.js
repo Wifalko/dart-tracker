@@ -144,6 +144,7 @@ function scoring(id) {
   }).join('');
   const left = leg.left[leg.turn], hint = leg.open[leg.turn] && suggest(left, m.cfg.out);
   return `<div class="play"><header><button class="btn ghost small" data-act="leave">Przerwij</button><h1>${formatName(m.cfg)}</h1><div class="right">
+    <button class="btn ghost small" data-act="voice">Głos: ${muted() ? 'nie' : 'tak'}</button>
     <a class="btn ghost small" href="#/wynik/${esc(id)}/podglad">Statystyki</a>${t ? `<button class="btn ghost small" data-act="withdrawLive">Rezygnacja</button>` : ''}</div></header>
     <section class="board"><div class="cards ${multi ? 'multi' : ''} n${m.players.length}">${cards}</div>
       <div class="now"><b style="--c:${COLORS[P(m.players[leg.turn]).color % COLORS.length]}">Teraz rzuca ${name(m.players[leg.turn])}</b>
@@ -393,7 +394,14 @@ function finish(m, winner, wo) {
   refresh(t);
   return ['matches', m, 'tournaments', t];
 }
+const muted = () => !!data.meta.get('voice')?.off;
+function say(text) {
+  if (muted() || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), { lang: 'pl-PL' }));
+}
 async function addVisit(m, v) {
+  say(String(v.s));
   const before = replay(m);
   m.visits.push(v); input = '';
   const st = replay(m);
@@ -445,6 +453,7 @@ const actions = {
   back: () => { input = input.slice(0, -1); render(); },
   undo: async () => { const m = current(); m.visits.pop(); input = ''; save('matches', m); render(); },
   send,
+  voice: () => { save('meta', { id: 'voice', off: !muted() }); if (muted()) window.speechSynthesis?.cancel(); render(); },
   leave: () => { const m = current(); input = ''; toast('Mecz zapisany, możesz go wznowić'); go(m.tid ? `#/t/${m.tid}` : '#/'); },
   reopen: async () => {
     const m = current(), t = m.tid && data.tournaments.get(m.tid);
