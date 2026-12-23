@@ -1,47 +1,47 @@
 # Dart Tracker
 
-Licznik do darta (X01) na iPada: mecze, turnieje, liga i statystyki. Działa offline, a dane graczy zostają na urządzeniu.
+An X01 darts scorer for iPad with matches, tournaments, leagues and statistics. It works offline, and player data stays on the device. The app interface is in Polish.
 
-## Funkcje
+## Features
 
-- **Mecz:** 301/501/701 lub własna liczba punktów, double/single/master out, opcjonalnie double in. Od 1 do 8 graczy.
-- **Format:** best of N albo pierwszy do N legów.
-- **Wpisywanie:** suma z trzech lotek, podpowiedzi zakończeń, cofanie bez limitu. Przy przekroczeniu wpisuje się 0.
-- **Turnieje:** puchar, drabinka przegranych, grupy + puchar i liga z play-offem. Osobny format dla każdej rundy, losowanie par, własne szablony.
-- **Statystyki:** średnia z 3 i pierwszych 9 lotek, skuteczność na doublach, zakończenia, najlepszy leg, 60+/100+/140+/180, bilans z rywalami i wykres średniej w czasie.
+- **Match:** 301/501/701 or a custom start score, double/single/master out, optional double in. 1 to 8 players.
+- **Format:** best of N or first to N legs.
+- **Scoring:** enter the three-dart total, with checkout suggestions and unlimited undo. Enter 0 for a bust.
+- **Tournaments:** knockout, double elimination, groups + knockout, and leagues with playoffs. Separate format for each round, random draw, custom templates.
+- **Statistics:** three-dart and first-nine averages, checkout percentage, highest checkout, best leg, 60+/100+/140+/180 counts, head-to-head records and an average-over-time chart.
 
-## Instalacja na iPadzie
+## Install on iPad
 
-1. Otwórz w Safari adres strony z GitHub Pages.
-2. Wybierz **Udostępnij → Do ekranu początkowego**.
-3. Uruchom aplikację z ikony, za pierwszym razem z włączonym internetem.
+1. Open the GitHub Pages address in Safari.
+2. Choose **Share → Add to Home Screen**.
+3. Launch the app from its icon. Stay online for the first launch.
 
-## Dane i kopia zapasowa
+## Data and backups
 
-Gracze i wyniki są zapisane tylko na urządzeniu. Usunięcie aplikacji kasuje historię, dlatego co jakiś czas zapisz kopię: **Gracze → Zapisz kopię**. Przywracanie: **Gracze → Wczytaj kopię** (zastępuje obecne dane).
+Players and results are stored only on the device. Deleting the app deletes the history, so save a backup from time to time: **Gracze → Zapisz kopię** (Players → Save backup). To restore: **Gracze → Wczytaj kopię** (Players → Load backup), which replaces the current data.
 
-## Dla programistów
+## Development
 
-Czysty JavaScript, bez zależności i bez budowania. Testy wymagają Node 22+, a serwer lokalny Pythona 3.
+Plain JavaScript with no dependencies and no build step. Tests need Node 22+, and the local server needs Python 3.
 
 ```bash
 npm start   # http://localhost:8080
 npm test
 ```
 
-| Plik | Rola |
+| File | Purpose |
 |---|---|
-| `js/engine.js` | zasady X01 i podpowiedzi zakończeń |
-| `js/stats.js` | statystyki |
-| `js/tournament.js` | drabinki, grupy, tabele |
-| `js/db.js` | zapis w IndexedDB, kopia zapasowa |
-| `js/app.js` | ekrany |
-| `sw.js` | działanie offline |
+| `js/engine.js` | X01 rules and checkout suggestions |
+| `js/stats.js` | statistics |
+| `js/tournament.js` | brackets, groups, tables |
+| `js/db.js` | IndexedDB storage and backups |
+| `js/app.js` | screens |
+| `sw.js` | offline support |
 
-Po zmianie plików aplikacji `npm test` poda nową wartość `VERSION` do wklejenia w `sw.js`. Bez tego iPad nie pobierze aktualizacji.
+After changing app files, `npm test` prints the new `VERSION` value to paste into `sw.js`. Without it, installed apps will not pick up the update.
 
-Publikacja: **Settings → Pages → Deploy from a branch → `main` / `(root)`**.
+To publish: **Settings → Pages → Deploy from a branch → `main` / `(root)`**.
 
-## Licencja
+## License
 
-Kod: [MIT](LICENSE). Czcionki Anton i Barlow: [SIL OFL](fonts/OFL.txt).
+Code: [MIT](LICENSE). Anton and Barlow fonts: [SIL OFL](fonts/OFL.txt).
