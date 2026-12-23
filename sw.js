@@ -1,5 +1,5 @@
 // VERSION pilnuje test/assets.test.js: po każdej zmianie plików podaje nową wartość do wklejenia.
-const VERSION = '92bf02f4e7';
+const VERSION = '7c804df09c';
 const ASSETS = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'js/app.js', 'js/db.js', 'js/engine.js', 'js/stats.js', 'js/tournament.js',
   'icons/icon.svg', 'icons/180.png', 'icons/512.png',
   'fonts/anton-latin-400-normal.woff2', 'fonts/anton-latin-ext-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2',

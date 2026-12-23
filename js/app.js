@@ -13,7 +13,7 @@ const num = (x, d = 2) => x === null || x === undefined ? '–' : x.toLocaleStri
 const day = t => new Date(t).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric' });
 const plural = (n, one, few, many) => `${n} ${n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many}`;
 const P = id => data.players.get(id);
-const name = id => id === T.BYE ? 'wolny los' : esc(P(id)?.name ?? '?');
+const name = id => id === T.BYE ? 'wolny los' : esc(P(id)?.name ?? (id[0] === '#' ? `Gracz ${id.slice(1)}` : '?'));
 const active = () => [...data.players.values()].filter(p => !p.archived).sort((a, b) => a.name.localeCompare(b.name, 'pl'));
 const matches = () => [...data.matches.values()].sort((a, b) => b.created - a.created);
 const tournaments = () => [...data.tournaments.values()].sort((a, b) => b.created - a.created);
@@ -276,24 +276,26 @@ function newTournament() {
   if (!f) { location.replace('#/turnieje'); return ''; }
   const n = f.players.length || f.count, err = T.problem(f, n), list = T.rounds(f, n), step = f.mode === 'bo' ? 2 : 1;
   const own = data.templates.has(f.id);
-  return shell(esc(f.name), `<div class="cols"><section>
+  return shell(esc(f.name), `<div class="cols setup"><section>
     <h2>Kto gra? <small>${f.players.length ? plural(f.players.length, 'gracz', 'gracze', 'graczy') : 'wybierz graczy'}</small></h2>${picker('T', 64)}
     <h2>Format</h2><div class="panel">${row('Typ', seg('T', 'type', Object.entries(T.TYPES).map(([k, v]) => [k, k === 'double' ? 'Podwójna' : k === 'groups' ? 'Grupy' : k === 'gsl' ? 'Grupy po 4' : v]), 'Typ turnieju'), { double: 'odpadasz po dwóch porażkach', gsl: 'po porażce w grupie masz drugą szansę' }[f.type])}
       ${f.players.length ? '' : row('Liczba graczy', stepper('T', 'count', f.count, T.MIN_PLAYERS[f.type], 64, 1, 'Liczba graczy'), 'podgląd rund w szablonie')}
       ${f.type === 'groups' ? row('Liczba grup', stepper('T', 'groups', f.groups, 2, 16, 1, 'Liczba grup'), `podpowiedź: ${T.suggestGroups(n)}`) + row('Awans z grupy', stepper('T', 'adv', f.adv, 1, 8, 1, 'Awans z grupy')) : ''}
       ${f.type === 'league' ? row('Każdy z każdym', stepper('T', 'rem', f.rem, 1, 10, 1, 'Ile razy każdy z każdym'), 'ile razy') + row('Play-off', seg('T', 'playoff', [[0, 'Bez'], [2, 'Top 2'], [4, 'Top 4'], [8, 'Top 8']], 'Play-off')) : ''}
       ${['cup', 'groups', 'gsl'].includes(f.type) || f.playoff > 2 && f.type === 'league' ? row('Mecz o 3. miejsce', seg('T', 'third', [[false, 'Nie'], [true, 'Tak']], 'Mecz o 3. miejsce')) : ''}</div>
-    <h2>Zasady</h2><div class="panel">${cfgRows('T')}</div></section>
-    <section><h2>${f.mode === 'bo' ? 'Best of' : 'Pierwszy do'} i gra w rundach</h2>${err ? `<p class="warn">${err}</p>` : `<div class="panel">${list.map(r => row(r.label, `<div class="inline">${startSelect(f, r)}${stepper('T', `bo.${r.key}`, f.bo[r.key] ?? f.n, 1, 99, step, r.label)}</div>`)).join('')}</div>`}
+    <h2>Zasady</h2><div class="panel">${cfgRows('T')}</div>
+    <h2>${f.mode === 'bo' ? 'Best of' : 'Pierwszy do'} i gra w rundach</h2>${err ? `<p class="warn">${err}</p>` : `<div class="panel">${list.map(r => row(r.label, `<div class="inline">${startSelect(f, r)}${stepper('T', `bo.${r.key}`, f.bo[r.key] ?? f.n, 1, 99, step, r.label)}</div>`)).join('')}</div>`}</section>
+    <section class="side">
     <label class="field">Nazwa turnieju<input data-o="T" data-k="title" maxlength="40" value="${esc(f.title)}"></label>
     <button class="btn primary big" data-act="startT" ${err || !f.players.length ? 'disabled' : ''}>Losuj i zacznij</button>
     <p class="meta">Pary losuje aplikacja. Po losowaniu nie da się ich przestawić.</p>
-    <div class="actions"><button class="btn" data-act="saveTpl">Zapisz szablon</button>${own ? '<button class="btn danger" data-act="delTpl">Usuń szablon</button>' : ''}</div></section></div>`, { back: '#/turnieje' });
+    <div class="actions"><button class="btn" data-act="saveTpl">Zapisz szablon</button>${own ? '<button class="btn danger" data-act="delTpl">Usuń szablon</button>' : ''}</div>
+    ${err ? '' : preview(f, n)}</section></div>`, { back: '#/turnieje' });
 }
 const roundName = (t, key) => `${t.tpl.mode === 'bo' ? 'BO' : 'do '}${T.roundN(t, key)} · ${T.roundStart(t, key)}`;
 const slotText = (t, s, id) => id ? name(id) : s.g !== undefined ? `${s.pl + 1}. miejsce, ${t.tpl.type === 'league' ? 'liga' : `grupa ${String.fromCharCode(65 + s.g)}`}` : s.l ? 'przegrany meczu' : 'zwycięzca meczu';
 function game(t, m, view) {
-  const v = view.get(m.id), rec = m.rec && data.matches.get(m.rec), live = rec?.status === 'live', ready = !v.done && v.a && v.b;
+  const v = view.get(m.id), rec = m.rec && data.matches.get(m.rec), live = rec?.status === 'live', ready = !t.preview && !v.done && v.a && v.b;
   const legs = m.res ? m.res.legs : live ? replay(rec).wins : null;
   const side = (s, id, i) => `<div class="${v.done && v.w === id && id !== T.BYE ? 'win' : ''} ${id ? '' : 'tbd'}"><span>${slotText(t, s, id)}</span>${m.res?.darts[i] ? `<i>${num(m.res.pts[i] / m.res.darts[i] * 3)}</i>` : ''}<b>${v.wo ? v.w === id ? 'w.o.' : '' : legs ? legs[i] : ''}</b></div>`;
   const inner = side(m.a, v.a, 0) + side(m.b, v.b, 1), label = roundName(t, m.key);
@@ -305,24 +307,33 @@ function bracket(t, ms, view) {
   const cols = [...new Set(ms.map(m => m.key))].map(k => ms.filter(m => m.key === k));
   return `<div class="scroll"><div class="bracket">${cols.map((c, i) => `<div class="col ${cols[i + 1] ? cols[i + 1].length < c.length ? 'half' : 'same' : ''}"><h3>${c[0].label}<small>${roundName(t, c[0].key)}</small></h3><div class="cells">${c.map(m => `<div class="cell">${game(t, m, view)}</div>`).join('')}</div></div>`).join('')}</div></div>`;
 }
+/** Tabele grup i drabinki; to samo rysuje turniej i podgląd w ustawieniach. */
+function stages(t, view, pod) {
+  const ko = t.matches.filter(m => m.stage === 'ko'), groups = [...new Set(t.matches.filter(m => m.stage !== 'ko').map(m => m.g))];
+  const adv = t.tpl.type === 'league' ? t.tpl.playoff : t.tpl.adv;
+  const main = ko.filter(m => /^[fw]\d/.test(m.key)), lower = ko.filter(m => /^l\d/.test(m.key)), extra = ko.filter(m => ['gf', 'third'].includes(m.key));
+  return `${groups.map(g => { const tb = T.table(t, g, view); return `<h2>${t.tpl.type === 'league' ? 'Tabela' : `Grupa ${String.fromCharCode(65 + g)}`}</h2><div class="scroll"><table class="tab"><thead><tr><th></th><th>Gracz</th><th>M</th><th>W</th><th>P</th><th>Legi</th><th>+/−</th><th>Średnia</th><th>Pkt</th></tr></thead><tbody>${tb.rows.map((r, i) => `<tr class="${i < adv ? 'adv' : ''}"><td>${i + 1}</td><th>${name(r.p)}${r.gone ? ' <small>rezygnacja</small>' : ''}</th><td>${r.played}</td><td>${r.w}</td><td>${r.lost}</td><td>${r.lf}:${r.la}</td><td>${r.lf - r.la}</td><td>${r.darts ? num(r.avg) : '–'}</td><td><b>${r.w * 2}</b></td></tr>`).join('')}</tbody></table></div>
+      ${t.preview ? `<p class="meta">Każdy z każdym, ${plural(t.matches.filter(m => m.g === g && m.stage === 'g').length, 'mecz', 'mecze', 'meczów')} · ${roundName(t, 'g')}${adv ? '. Zielone numery awansują' : ''}</p>` : `<details ${pod ? '' : groups.length > 1 ? '' : 'open'}><summary>Mecze<small>${t.matches.filter(m => m.g === g && m.stage !== 'ko' && view.get(m.id).done).length} z ${t.matches.filter(m => m.g === g && m.stage !== 'ko').length}</small></summary><div class="games">${t.matches.filter(m => m.g === g && m.stage !== 'ko').map(m => game(t, m, view)).join('')}</div></details>`}`; }).join('')}
+    ${[...new Set(ko.filter(m => m.g !== undefined).map(m => m.g))].map(g => { const ms = ko.filter(m => m.g === g); return `<h2>Grupa ${String.fromCharCode(65 + g)}</h2>${bracket(t, ms.filter(m => m.key === 'g1' || m.key === 'gw'), view)}${bracket(t, ms.filter(m => m.key === 'gl' || m.key === 'gd'), view)}`; }).join('')}
+    ${main.length ? `<h2>${lower.length ? 'Drabinka wygranych' : groups.length || t.tpl.type === 'gsl' ? 'Faza pucharowa' : 'Drabinka'}</h2>${bracket(t, main, view)}` : ''}
+    ${lower.length ? `<h2>Drabinka przegranych</h2>${bracket(t, lower, view)}` : ''}${extra.length ? bracket(t, extra, view) : ''}`;
+}
+function preview(tpl, n) {
+  const players = Array.from({ length: n }, (_, i) => `#${i + 1}`), t = { tpl, players, out: [], preview: true, matches: T.build(tpl, players) };
+  const view = T.resolve(t), count = [...view.values()].filter(v => v.a !== T.BYE && v.b !== T.BYE).length;
+  return `<h2>Podgląd <small>${plural(count, 'mecz', 'mecze', 'meczów')}, kolejność graczy wylosuje się po starcie</small></h2><div class="preview">${stages(t, view)}</div>`;
+}
 function tournament(id) {
   const t = data.tournaments.get(id);
   if (!t) return missing();
   const view = T.resolve(t), pod = T.podium(t, view);
   const next = t.matches.filter(m => { const v = view.get(m.id); return !v.done && v.a && v.b; }).sort((a, b) => (data.matches.get(b.rec)?.status === 'live') - (data.matches.get(a.rec)?.status === 'live'));
-  const ko = t.matches.filter(m => m.stage === 'ko'), groups = [...new Set(t.matches.filter(m => m.stage !== 'ko').map(m => m.g))];
-  const adv = t.tpl.type === 'league' ? t.tpl.playoff : t.tpl.adv;
-  const main = ko.filter(m => /^[fw]\d/.test(m.key)), lower = ko.filter(m => /^l\d/.test(m.key)), extra = ko.filter(m => ['gf', 'third'].includes(m.key));
   const recs = t.matches.map(m => data.matches.get(m.rec)).filter(m => m?.status === 'done');
   const per = t.players.map(p => ({ p, r: S.merge(recs.filter(m => m.players.includes(p)).map(m => rawOf(m, m.players.indexOf(p)))) })).sort((a, b) => (S.avg(b.r) ?? -1) - (S.avg(a.r) ?? -1));
   return shell(esc(t.name), `
     ${pod ? `<div class="podium"><small>Zwycięzca</small><strong>${name(pod[0])}</strong>${pod.slice(1).map((p, i) => `<span>${i + 2}. ${name(p)}</span>`).join('')}<button class="btn small" data-act="backup">Zapisz kopię danych</button></div>`
       : next.length ? `<h2>Następne mecze</h2><div class="next">${next.slice(0, 4).map(m => `<div><h3>${m.label}${m.g !== undefined && t.tpl.type !== 'league' ? ` ${String.fromCharCode(65 + m.g)}` : ''}</h3>${game(t, m, view)}</div>`).join('')}</div>` : ''}
-    ${groups.map(g => { const tb = T.table(t, g, view); return `<h2>${t.tpl.type === 'league' ? 'Tabela' : `Grupa ${String.fromCharCode(65 + g)}`}</h2><div class="scroll"><table class="tab"><thead><tr><th></th><th>Gracz</th><th>M</th><th>W</th><th>P</th><th>Legi</th><th>+/−</th><th>Średnia</th><th>Pkt</th></tr></thead><tbody>${tb.rows.map((r, i) => `<tr class="${i < adv ? 'adv' : ''}"><td>${i + 1}</td><th>${name(r.p)}${r.gone ? ' <small>rezygnacja</small>' : ''}</th><td>${r.played}</td><td>${r.w}</td><td>${r.lost}</td><td>${r.lf}:${r.la}</td><td>${r.lf - r.la}</td><td>${r.darts ? num(r.avg) : '–'}</td><td><b>${r.w * 2}</b></td></tr>`).join('')}</tbody></table></div>
-      <details ${pod ? '' : groups.length > 1 ? '' : 'open'}><summary>Mecze<small>${t.matches.filter(m => m.g === g && m.stage !== 'ko' && view.get(m.id).done).length} z ${t.matches.filter(m => m.g === g && m.stage !== 'ko').length}</small></summary><div class="games">${t.matches.filter(m => m.g === g && m.stage !== 'ko').map(m => game(t, m, view)).join('')}</div></details>`; }).join('')}
-    ${[...new Set(ko.filter(m => m.g !== undefined).map(m => m.g))].map(g => { const ms = ko.filter(m => m.g === g); return `<h2>Grupa ${String.fromCharCode(65 + g)}</h2>${bracket(t, ms.filter(m => m.key === 'g1' || m.key === 'gw'), view)}${bracket(t, ms.filter(m => m.key === 'gl' || m.key === 'gd'), view)}`; }).join('')}
-    ${main.length ? `<h2>${lower.length ? 'Drabinka wygranych' : groups.length || t.tpl.type === 'gsl' ? 'Faza pucharowa' : 'Drabinka'}</h2>${bracket(t, main, view)}` : ''}
-    ${lower.length ? `<h2>Drabinka przegranych</h2>${bracket(t, lower, view)}` : ''}${extra.length ? bracket(t, extra, view) : ''}
+    ${stages(t, view, pod)}
     ${recs.length ? `<h2>Rekordy turnieju</h2>${records(recs)}<h2>Statystyki graczy</h2>${statTable(per.map(x => name(x.p)), per.map(x => x.r))}` : ''}
     <div class="actions">${pod ? '' : '<button class="btn" data-act="withdraw">Gracz rezygnuje</button>'}${restorable(t, view).length ? '<button class="btn" data-act="unwithdraw">Cofnij rezygnację</button>' : ''}<button class="btn danger" data-act="delT">Usuń turniej</button></div>`, { back: '#/turnieje' });
 }
@@ -502,11 +513,11 @@ const views = { '': home, mecz: scoring, wynik: result, gracze: players, gracz: 
 let shown = '';
 function render() {
   const [r, ...args] = route(), app = $('#app'), same = shown === location.hash;
-  const scroll = app.querySelector('main')?.scrollTop ?? 0, inner = [...app.querySelectorAll('.scroll')].map(x => x.scrollLeft);
+  const tops = ['main', '.side'].map(q => app.querySelector(q)?.scrollTop ?? 0), inner = [...app.querySelectorAll('.scroll')].map(x => x.scrollLeft);
   const f = document.activeElement?.dataset, key = f && (f.act || f.k) ? ['act', 'o', 'k', 'v'].filter(k => f[k] !== undefined && !(f.act === 'step' && k === 'v')).map(k => `[data-${k}="${CSS.escape(f[k])}"]`).join('') : null;
   app.innerHTML = (views[r] ?? missing)(...args);
   if (same) {
-    const main = app.querySelector('main'); if (main) main.scrollTop = scroll;
+    ['main', '.side'].forEach((q, i) => { const el = app.querySelector(q); if (el) el.scrollTop = tops[i]; });
     app.querySelectorAll('.scroll').forEach((x, i) => { x.scrollLeft = inner[i] ?? 0; });
     if (key) app.querySelector(key)?.focus({ preventScroll: true });
   }
